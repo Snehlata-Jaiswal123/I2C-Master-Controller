@@ -7,7 +7,9 @@ module clock_divider #(
     input wire rst_n,
     output reg scl_clk
 );
-
+    wire tick;
+    
+    reg scl_clk_d;
     // Calculate input clock cycles per half period
     localparam integer HALF_PERIOD =
         CLK_FREQ_HZ / (2 * I2C_FREQ_HZ);
@@ -38,3 +40,5 @@ module clock_divider #(
     end
 
 endmodule
+
+
