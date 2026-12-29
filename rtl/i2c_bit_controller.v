@@ -1,4 +1,3 @@
-
 module i2c_bit_controller (
     input wire clk,
     input wire rst_n,
@@ -24,8 +23,8 @@ module i2c_bit_controller (
     localparam CMD_WRITE = 2'b10;
     localparam CMD_READ  = 2'b11;
 
-    // FSM state definitions
-    localparam IDLE   = 4'd0;
+    // FSM states
+    localparam IDLE    = 4'd0;
     localparam START_A = 4'd1;
     localparam START_B = 4'd2;
     localparam STOP_A  = 4'd3;
@@ -39,12 +38,18 @@ module i2c_bit_controller (
 
     reg [3:0] state;
 
+    // Retain SDA level between commands
+    reg bus_active;
+    reg hold_sda_low;
+
     // Sequential FSM logic
     always @(posedge clk or negedge rst_n) begin
 
         if (!rst_n) begin
-            state  <= IDLE;
-            rx_bit <= 1'b0;
+            state        <= IDLE;
+            rx_bit       <= 1'b0;
+            bus_active   <= 1'b0;
+            hold_sda_low <= 1'b0;
         end
 
         else begin
@@ -53,16 +58,12 @@ module i2c_bit_controller (
 
                 IDLE: begin
                     if (cmd_valid) begin
-
                         case (cmd)
-
                             CMD_START: state <= START_A;
                             CMD_STOP:  state <= STOP_A;
                             CMD_WRITE: state <= WRITE_A;
                             CMD_READ:  state <= READ_A;
-
-                            default: state <= IDLE;
-
+                            default:   state <= IDLE;
                         endcase
                     end
                 end
@@ -73,8 +74,11 @@ module i2c_bit_controller (
                 end
 
                 START_B: begin
-                    if (tick)
-                        state <= DONE;
+                    if (tick) begin
+                        state        <= DONE;
+                        bus_active   <= 1'b1;
+                        hold_sda_low <= 1'b1;
+                    end
                 end
 
                 STOP_A: begin
@@ -88,8 +92,11 @@ module i2c_bit_controller (
                 end
 
                 STOP_C: begin
-                    if (tick)
-                        state <= DONE;
+                    if (tick) begin
+                        state        <= DONE;
+                        bus_active   <= 1'b0;
+                        hold_sda_low <= 1'b0;
+                    end
                 end
 
                 WRITE_A: begin
@@ -98,8 +105,10 @@ module i2c_bit_controller (
                 end
 
                 WRITE_B: begin
-                    if (tick)
-                        state <= DONE;
+                    if (tick) begin
+                        state        <= DONE;
+                        hold_sda_low <= ~tx_bit;
+                    end
                 end
 
                 READ_A: begin
@@ -109,8 +118,9 @@ module i2c_bit_controller (
 
                 READ_B: begin
                     if (tick) begin
-                        rx_bit <= sda_in;
-                        state <= DONE;
+                        rx_bit       <= sda_in;
+                        hold_sda_low <= 1'b0;
+                        state        <= DONE;
                     end
                 end
 
@@ -118,7 +128,9 @@ module i2c_bit_controller (
                     state <= IDLE;
                 end
 
-                default: state <= IDLE;
+                default: begin
+                    state <= IDLE;
+                end
 
             endcase
         end
@@ -127,58 +139,59 @@ module i2c_bit_controller (
     // Combinational output logic
     always @(*) begin
 
-        // Default: release both bus lines
-        sda_drive_low = 1'b0;
+        // Preserve SDA between commands while bus is active
+        sda_drive_low = bus_active ? hold_sda_low : 1'b0;
         scl_drive_low = 1'b0;
 
         case (state)
 
             START_A: begin
-                // Bus lines released
+                sda_drive_low = 1'b0;
+                scl_drive_low = 1'b0;
             end
 
             START_B: begin
-                // SDA LOW while SCL HIGH
                 sda_drive_low = 1'b1;
+                scl_drive_low = 1'b0;
             end
 
             STOP_A: begin
-                // Both lines LOW
                 sda_drive_low = 1'b1;
                 scl_drive_low = 1'b1;
             end
 
             STOP_B: begin
-                // SDA LOW while SCL HIGH
                 sda_drive_low = 1'b1;
+                scl_drive_low = 1'b0;
             end
 
             STOP_C: begin
-                // Release SDA to generate STOP
+                sda_drive_low = 1'b0;
+                scl_drive_low = 1'b0;
             end
 
             WRITE_A: begin
-                // SCL LOW, transmit data bit
-                scl_drive_low = 1'b1;
                 sda_drive_low = ~tx_bit;
+                scl_drive_low = 1'b1;
             end
 
             WRITE_B: begin
-                // SCL HIGH, keep data stable
                 sda_drive_low = ~tx_bit;
+                scl_drive_low = 1'b0;
             end
 
             READ_A: begin
-                // SCL LOW, release SDA
+                sda_drive_low = 1'b0;
                 scl_drive_low = 1'b1;
             end
 
             READ_B: begin
-                // SCL HIGH, sample SDA
+                sda_drive_low = 1'b0;
+                scl_drive_low = 1'b0;
             end
 
             default: begin
-                // Release both lines
+                // Keep retained SDA level
             end
 
         endcase
