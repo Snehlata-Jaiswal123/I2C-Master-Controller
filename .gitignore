@@ -1,0 +1,16 @@
+# Simulation waveform files
+*.vcd
+
+# Compiled simulation files
+*.vvp
+
+# Generated test executables
+apb_test
+bit_test
+byte_tb
+byte_test
+clock_test
+fifo_test
+integration_test
+top_test
+slave_model_check
