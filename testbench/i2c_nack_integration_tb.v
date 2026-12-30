@@ -58,6 +58,7 @@ module i2c_nack_integration_tb;
         .PSLVERR(PSLVERR),
 
         .sda_in(sda_bus),
+        .scl_in(scl_bus),
         .sda_drive_low(sda_drive_low),
         .scl_drive_low(scl_drive_low)
     );
@@ -189,4 +190,6 @@ module i2c_nack_integration_tb;
     end
 
 endmodule
+
+
 

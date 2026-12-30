@@ -43,6 +43,7 @@ module i2c_reset_tb;
         .PSLVERR(PSLVERR),
 
         .sda_in(sda_bus),
+        .scl_in(scl_bus),
         .sda_drive_low(sda_drive_low),
         .scl_drive_low(scl_drive_low)
     );
@@ -213,3 +214,5 @@ $display("TX FIFO contains data.");
     end
 
 endmodule
+
+

@@ -7,8 +7,8 @@ module i2c_bit_controller (
     input wire [1:0] cmd,
 
     input wire tx_bit,
-    input wire sda_in,
-
+input wire sda_in,
+input wire scl_in,
     output reg sda_drive_low,
     output reg scl_drive_low,
 
@@ -69,17 +69,17 @@ module i2c_bit_controller (
                 end
 
                 START_A: begin
-                    if (tick)
+                     if (tick && scl_in)
                         state <= START_B;
                 end
 
                 START_B: begin
-                    if (tick) begin
-                        state        <= DONE;
-                        bus_active   <= 1'b1;
-                        hold_sda_low <= 1'b1;
-                    end
-                end
+    if (tick && scl_in) begin
+        state        <= DONE;
+        bus_active   <= 1'b1;
+        hold_sda_low <= 1'b1;
+    end
+end
 
                 STOP_A: begin
                     if (tick)
@@ -87,12 +87,12 @@ module i2c_bit_controller (
                 end
 
                 STOP_B: begin
-                    if (tick)
+                    if (tick && scl_in)
                         state <= STOP_C;
                 end
 
                 STOP_C: begin
-                    if (tick) begin
+                    if (tick && scl_in) begin
                         state        <= DONE;
                         bus_active   <= 1'b0;
                         hold_sda_low <= 1'b0;
@@ -104,12 +104,12 @@ module i2c_bit_controller (
                         state <= WRITE_B;
                 end
 
-                WRITE_B: begin
-                    if (tick) begin
-                        state        <= DONE;
-                        hold_sda_low <= ~tx_bit;
-                    end
-                end
+               WRITE_B: begin
+    if (tick && scl_in) begin
+        state        <= DONE;
+        hold_sda_low <= ~tx_bit;
+    end
+end
 
                 READ_A: begin
                     if (tick)
@@ -117,7 +117,7 @@ module i2c_bit_controller (
                 end
 
                 READ_B: begin
-                    if (tick) begin
+                    if (tick && scl_in) begin
                         rx_bit       <= sda_in;
                         hold_sda_low <= 1'b0;
                         state        <= DONE;
@@ -202,3 +202,7 @@ module i2c_bit_controller (
     assign done = (state == DONE);
 
 endmodule
+
+
+
+

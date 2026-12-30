@@ -38,6 +38,7 @@ module i2c_bit_controller_tb;
         .cmd(cmd),
         .tx_bit(tx_bit),
         .sda_in(sda),
+        .scl_in(scl),
         .sda_drive_low(sda_drive_low),
         .scl_drive_low(scl_drive_low),
         .rx_bit(rx_bit),
@@ -148,3 +149,5 @@ module i2c_bit_controller_tb;
     end
 
 endmodule
+
+

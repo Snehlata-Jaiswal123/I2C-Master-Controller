@@ -18,9 +18,13 @@ module i2c_apb_top_tb;
     wire PSLVERR;
 
     // I2C Bus
-    reg sda_in;
-    wire sda_drive_low;
-    wire scl_drive_low;
+    // I2C Bus
+reg sda_in;
+tri1 scl_bus;
+wire sda_drive_low;
+wire scl_drive_low;
+
+assign scl_bus = scl_drive_low ? 1'b0 : 1'bz;
     reg [31:0] read_data;
     reg ack_read_pending;
     reg [7:0] slave_data;
@@ -41,6 +45,7 @@ module i2c_apb_top_tb;
         .PSLVERR(PSLVERR),
 
         .sda_in(sda_in),
+        .scl_in(scl_bus),
         .sda_drive_low(sda_drive_low),
         .scl_drive_low(scl_drive_low)
     );
@@ -382,6 +387,8 @@ always @(posedge clk) begin
     end
 end
 endmodule
+
+
 
 
 

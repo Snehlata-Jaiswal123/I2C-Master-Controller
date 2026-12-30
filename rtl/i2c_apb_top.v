@@ -15,12 +15,11 @@ module i2c_apb_top (
     output wire [31:0] PRDATA,
     output wire PREADY,
     output wire PSLVERR,
-
-    // I2C Interface
-    input wire sda_in,
-    output wire sda_drive_low,
-    output wire scl_drive_low
-
+// I2C Interface
+input wire sda_in,
+input wire scl_in,
+output wire sda_drive_low,
+output wire scl_drive_low
 );
 
 // --------------------------------
@@ -350,9 +349,10 @@ i2c_bit_controller bit_ctrl_inst (
     .cmd_valid(selected_cmd_valid),
     .cmd(selected_cmd),
     .tx_bit(selected_tx_bit),
-    .sda_in(sda_in),
+.sda_in(sda_in),
+.scl_in(scl_in),
 
-    .sda_drive_low(sda_drive_low),
+.sda_drive_low(sda_drive_low),
     .scl_drive_low(scl_drive_low),
 
     .rx_bit(bit_rx_bit),
@@ -360,6 +360,8 @@ i2c_bit_controller bit_ctrl_inst (
     .done(bit_done)
 );
 endmodule
+
+
 
 
 
