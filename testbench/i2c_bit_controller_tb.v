@@ -18,6 +18,8 @@ module i2c_bit_controller_tb;
     wire rx_bit;
     wire busy;
     wire done;
+    integer start_count;
+integer stop_count;
 
     // Pull-up model for I2C SDA and SCL
     tri1 sda;
@@ -92,17 +94,35 @@ module i2c_bit_controller_tb;
     initial begin
 
         rst_n = 0;
-        cmd_valid = 0;
-        cmd = 0;
-        tx_bit = 0;
-        slave_drive_low = 0;
+cmd_valid = 0;
+cmd = 0;
+tx_bit = 0;
+slave_drive_low = 0;
 
-        #20;
-        rst_n = 1;
+// Initialize START and STOP counters
+start_count = 0;
+stop_count = 0;
 
-        // Test START
-        $display("Testing START");
-        send_command(2'b00);
+#20;
+rst_n = 1;
+       // Reset counters before START tests
+start_count = 0;
+stop_count = 0;
+
+// Test START
+$display("Testing START");
+send_command(2'b00);
+
+
+        // Test REPEATED START
+$display("Testing REPEATED START");
+send_command(2'b00);
+
+if (start_count == 2 && stop_count == 0)
+    $display("REPEATED START TEST PASSED");
+else
+    $display("REPEATED START TEST FAILED");
+
 
         // Test WRITE bit 1
         $display("Testing WRITE bit 1");
@@ -129,12 +149,13 @@ module i2c_bit_controller_tb;
         // Test STOP
         $display("Testing STOP");
         send_command(2'b01);
+        $display("================================");
+$display("ALL BIT CONTROLLER TESTS COMPLETED");
+$display("================================");
 
-        #50;
-        $display("All test operations completed.");
-
-        $finish;
+$finish;
     end
+        
 
     // Waveform generation
     initial begin
@@ -148,6 +169,33 @@ module i2c_bit_controller_tb;
                  $time, cmd, busy, done, sda, scl, rx_bit);
     end
 
+
+    // Detect START condition
+always @(negedge sda) begin
+    #1;
+    if (scl == 1'b1) begin
+        start_count = start_count + 1;
+        $display("START DETECTED: count=%0d", start_count);
+    end
+end
+
+// Detect STOP condition
+always @(posedge sda) begin
+    #1;
+    if (scl == 1'b1) begin
+        stop_count = stop_count + 1;
+        $display("STOP DETECTED: count=%0d", stop_count);
+    end
+end
+
 endmodule
+
+
+
+
+
+
+
+
 
 

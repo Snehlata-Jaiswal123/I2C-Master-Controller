@@ -35,6 +35,9 @@ input wire scl_in,
     localparam READ_A  = 4'd8;
     localparam READ_B  = 4'd9;
     localparam DONE    = 4'd10;
+    localparam RSTART_A = 4'd11;
+localparam RSTART_B = 4'd12;
+localparam RSTART_C = 4'd13;
 
     reg [3:0] state;
 
@@ -59,7 +62,7 @@ input wire scl_in,
                 IDLE: begin
                     if (cmd_valid) begin
                         case (cmd)
-                            CMD_START: state <= START_A;
+                            CMD_START: state <= bus_active ? RSTART_A : START_A;
                             CMD_STOP:  state <= STOP_A;
                             CMD_WRITE: state <= WRITE_A;
                             CMD_READ:  state <= READ_A;
@@ -74,6 +77,23 @@ input wire scl_in,
                 end
 
                 START_B: begin
+    if (tick && scl_in) begin
+        state        <= DONE;
+        bus_active   <= 1'b1;
+        hold_sda_low <= 1'b1;
+    end
+end
+RSTART_A: begin
+    if (tick)
+        state <= RSTART_B;
+end
+
+RSTART_B: begin
+    if (tick && scl_in)
+        state <= RSTART_C;
+end
+
+RSTART_C: begin
     if (tick && scl_in) begin
         state        <= DONE;
         bus_active   <= 1'b1;
@@ -154,6 +174,21 @@ end
                 sda_drive_low = 1'b1;
                 scl_drive_low = 1'b0;
             end
+
+            RSTART_A: begin
+    sda_drive_low = 1'b0;
+    scl_drive_low = 1'b1;
+end
+
+RSTART_B: begin
+    sda_drive_low = 1'b0;
+    scl_drive_low = 1'b0;
+end
+
+RSTART_C: begin
+    sda_drive_low = 1'b1;
+    scl_drive_low = 1'b0;
+end
 
             STOP_A: begin
                 sda_drive_low = 1'b1;
