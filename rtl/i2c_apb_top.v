@@ -11,7 +11,9 @@ module i2c_apb_top (
     input wire PENABLE,
     input wire PWRITE,
     input wire [7:0] PADDR,
-    input wire [31:0] PWDATA,
+/* verilator lint_off UNUSEDSIGNAL */
+input wire [31:0] PWDATA,
+/* verilator lint_on UNUSEDSIGNAL */
     output wire [31:0] PRDATA,
     output wire PREADY,
     output wire PSLVERR,
@@ -32,19 +34,19 @@ wire scl_clk;
 reg scl_clk_d;
 
 // APB signals
+/* verilator lint_off UNUSEDSIGNAL */
 wire [7:0] ctrl;
+/* verilator lint_on UNUSEDSIGNAL */
 wire [7:0] tx_data;
 wire tx_write;
 
 // FIFO signals
 wire [7:0] tx_fifo_data;
-wire [7:0] rx_fifo_data;
 wire tx_fifo_full;
 wire tx_fifo_empty;
-wire rx_fifo_full;
-wire rx_fifo_empty;
 wire tx_fifo_rd_en;
-wire rx_fifo_wr_en;
+wire tx_fifo_wr_en;
+assign tx_fifo_wr_en = tx_write & ~tx_fifo_full;
 wire rx_valid;
 
 // Byte controller signals
@@ -52,7 +54,6 @@ wire [7:0] byte_data_out;
 wire [7:0] byte_data_in;
 assign byte_data_in = tx_fifo_data;
 assign rx_valid = byte_done & transaction_rw;
-assign rx_fifo_wr_en = rx_valid & ~rx_fifo_full;
 wire byte_busy;
 wire byte_done;
 wire byte_ack_error;
@@ -67,6 +68,7 @@ wire bit_done;
 wire selected_cmd_valid;
 wire [1:0] selected_cmd;
 wire selected_tx_bit;
+wire unused_pwd_data = |PWDATA[31:8];
 
 // Command selection for Bit Controller
 assign selected_cmd_valid =
@@ -96,8 +98,7 @@ reg [2:0] next_state;
 
 // Control signals
 reg byte_start;
-reg bit_start;
-reg bit_stop;
+
 reg transaction_rw;
 reg transaction_nack;
 
@@ -172,6 +173,7 @@ apb_registers apb_inst (
 
     .busy(byte_busy),
     .done(byte_done),
+    .ack_error(byte_ack_error),
     .rx_data(byte_data_out),
     .rx_valid(rx_valid),
 
@@ -201,8 +203,9 @@ always @(*) begin
         end
 
         FIFO_READ: begin
-            next_state = FIFO_WAIT;
-        end
+    if (!tx_fifo_empty)
+        next_state = FIFO_WAIT;
+end
 
         FIFO_WAIT: begin
             next_state = BYTE_START;
@@ -288,30 +291,13 @@ sync_fifo #(
 ) tx_fifo_inst (
     .clk(clk),
     .rst_n(rst_n),
-    .wr_en(tx_write),
+    .wr_en(tx_fifo_wr_en),
     .rd_en(tx_fifo_rd_en),
     .din(tx_data),
     .dout(tx_fifo_data),
     .full(tx_fifo_full),
     .empty(tx_fifo_empty)
 );
-
-
-// RX FIFO
-sync_fifo #(
-    .DATA_WIDTH(8),
-    .DEPTH(4)
-) rx_fifo_inst (
-    .clk(clk),
-    .rst_n(rst_n),
-    .wr_en(rx_fifo_wr_en),
-    .rd_en(1'b0),
-    .din(byte_data_out),
-    .dout(rx_fifo_data),
-    .full(rx_fifo_full),
-    .empty(rx_fifo_empty)
-);
-
 
 // Byte Controller
 i2c_byte_controller byte_ctrl_inst (
@@ -360,6 +346,16 @@ i2c_bit_controller bit_ctrl_inst (
     .done(bit_done)
 );
 endmodule
+
+
+
+
+
+
+
+
+
+
 
 
 

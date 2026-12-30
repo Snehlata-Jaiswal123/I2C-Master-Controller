@@ -1,4 +1,9 @@
+`timescale 1ns/1ps
+/* verilator lint_off UNUSEDSIGNAL */
 module apb_registers (
+
+    
+
 
     // APB interface
     input wire PCLK,
@@ -16,6 +21,7 @@ module apb_registers (
     // I2C controller interface
     input wire busy,
     input wire done,
+    input wire ack_error,
     input wire [7:0] rx_data,
     input wire rx_valid,
 
@@ -23,6 +29,8 @@ module apb_registers (
     output reg [7:0] tx_data,
     output reg tx_write
 );
+
+/* verilator lint_on UNUSEDSIGNAL */
 
     // Register addresses
     localparam CTRL   = 8'h00;
@@ -51,7 +59,7 @@ module apb_registers (
                 end
 
                 STATUS: begin
-                    PRDATA = {30'b0, done, busy};
+                    PRDATA = {29'b0,ack_error,done,busy};
                 end
 
                 TXDATA: begin
@@ -119,5 +127,6 @@ module apb_registers (
 
         end
     end
+
 
 endmodule

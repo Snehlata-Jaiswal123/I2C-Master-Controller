@@ -38,7 +38,7 @@ integer stop_count;
         .tick(tick),
         .cmd_valid(cmd_valid),
         .cmd(cmd),
-        .tx_bit(tx_bit),
+        .tx_bit(bit_tx_bit),
         .sda_in(sda),
         .scl_in(scl),
         .sda_drive_low(sda_drive_low),
@@ -189,6 +189,7 @@ always @(posedge sda) begin
 end
 
 endmodule
+
 
 
 

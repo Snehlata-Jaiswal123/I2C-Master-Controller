@@ -14,3 +14,15 @@ fifo_test
 integration_test
 top_test
 slave_model_check
+# Additional generated test executables
+clock_stretch_test
+nack_test
+repeated_start_test
+reset_test
+slave_read_test
+slave_test
+
+# Simulation debug logs
+clock_debug.txt
+clock_stretch_log.txt
+

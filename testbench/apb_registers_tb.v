@@ -18,6 +18,7 @@ module tb_apb_registers;
     reg done;
     reg [7:0] rx_data;
     reg rx_valid;
+    reg ack_error;
 
     wire [7:0] ctrl;
     wire [7:0] tx_data;
@@ -37,6 +38,7 @@ module tb_apb_registers;
         .PSLVERR(PSLVERR),
         .busy(busy),
         .done(done),
+        .ack_error(ack_error),
         .rx_data(rx_data),
         .rx_valid(rx_valid),
         .ctrl(ctrl),
@@ -111,6 +113,7 @@ module tb_apb_registers;
 
         busy = 0;
         done = 0;
+        ack_error = 0;
         rx_data = 0;
         rx_valid = 0;
 
@@ -132,7 +135,14 @@ module tb_apb_registers;
         // Test STATUS read
         busy = 1;
         done = 0;
+        ack_error=0;
         apb_read(8'h04);
+        
+        // Test STATUS with NACK
+busy = 0;
+done = 1;
+ack_error = 1;
+apb_read(8'h04);
 
         // Test RXDATA capture
         @(negedge PCLK);

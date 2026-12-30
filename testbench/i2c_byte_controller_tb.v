@@ -108,7 +108,7 @@ module i2c_byte_controller_tb;
 
         .tx_bit(bit_tx_bit),
         .sda_in(sda),
-
+        .scl_in(scl),
         .sda_drive_low(sda_drive_low),
         .scl_drive_low(scl_drive_low),
 
@@ -235,6 +235,7 @@ end
     end
 
 endmodule
+
 
 
 
