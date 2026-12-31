@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "version": 2
+  },
+  "DESIGN_NAME": "i2c_apb_top",
+  "VERILOG_FILES": [
+    "dir::rtl/apb_registers.v",
+    "dir::rtl/clock_divider.v",
+    "dir::rtl/i2c_bit_controller.v",
+    "dir::rtl/i2c_byte_controller.v",
+    "dir::rtl/sync_fifo.v",
+    "dir::rtl/i2c_apb_top.v"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 20,
+  "FP_CORE_UTIL": 40,
+  "STD_CELL_LIBRARY": "sky130_fd_sc_hd"
+}

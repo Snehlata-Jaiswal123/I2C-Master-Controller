@@ -26,3 +26,12 @@ slave_test
 clock_debug.txt
 clock_stretch_log.txt
 
+
+# New generated simulation executables
+simulation/*_test
+
+# LibreLane generated physical-design runs
+runs/
+
+# Temporary Nix installer directory
+squashfs-root/
