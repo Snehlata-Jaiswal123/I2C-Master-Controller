@@ -2,36 +2,29 @@
 
 ## 1. Introduction
 
-The I2C Master Controller is a digital hardware design that enables communication between a processor and external I2C-compatible slave devices.
+This document describes the architecture of the I2C Master Controller implemented using Verilog RTL.
 
-Our project uses an APB interface for processor-based configuration and control.
+The design uses an APB interface for processor communication and an I2C interface for communication with external peripheral devices.
 
-The architecture consists of different functional blocks, each responsible for a specific operation.
+The controller is divided into modular functional blocks to simplify implementation, simulation, verification and physical design.
 
 ## 2. Overall Architecture
 
-The major blocks of our I2C Master Controller are:
+The I2C Master Controller consists of the following major functional blocks:
 
-1. APB Interface
-2. APB Register Block
+1. APB Register Block
+2. Main Transaction FSM
 3. Transmit FIFO (TX FIFO)
-4. Main Control Finite State Machine (FSM)
-5. I2C Byte Controller
-6. I2C Bit Controller
-7. Clock Divider
-8. SDA/SCL Open-Drain Interface
+4. I2C Byte Controller
+5. I2C Bit Controller
+6. Clock Divider
+7. SDA/SCL Interface
 
-Each block performs a specific function and works together to execute I2C communication.
+The Main Transaction FSM coordinates the overall transaction. The Byte Controller manages byte-level operations, while the Bit Controller handles individual I2C bus operations.
 
-The design uses a TX FIFO to temporarily store outgoing data. Received data is transferred from the Byte Controller to the APB Register Block. A separate RX FIFO is not implemented.
+The Clock Divider generates the timing reference required for communication.
 
 ## 3. Architecture Block Diagram
-
-The following diagram illustrates the internal architecture and interconnection of the I2C Master Controller.
-
-The APB interface receives configuration and data from the processor. The Main Control FSM coordinates the transaction. The TX FIFO stores outgoing data, while the Byte Controller manages 8-bit data transfers.
-
-The Bit Controller performs individual I2C bus operations, and the Clock Divider generates the timing reference required for communication.
 
 ```mermaid
 flowchart TB
@@ -39,116 +32,131 @@ flowchart TB
 
     subgraph TOP["I2C Master Controller"]
         APB["APB Register Block"]
-        FSM["Main Control FSM"]
-        FIFO["TX FIFO"]
+        FSM["Main Transaction FSM"]
+        FIFO["TX FIFO - 8 bit, Depth 4"]
         CLK["Clock Divider"]
-        BYTE["I2C Byte Controller"]
-        BIT["I2C Bit Controller"]
+        BYTE["I2C Byte Controller FSM"]
+        BIT["I2C Bit Controller FSM"]
 
-        APB -->|"Control"| FSM
-        APB -->|"TX Data"| FIFO
-        FIFO -->|"8-bit Data"| BYTE
+        APB -->|"Control signals"| FSM
+        APB -->|"TX data"| FIFO
+        FIFO -->|"8-bit data"| BYTE
         FSM -->|"Sequencing"| BYTE
         FSM -->|"START / STOP"| BIT
-        BYTE <-->|"Bit Commands / Data"| BIT
-        CLK -->|"Tick"| BIT
-        BYTE -->|"RX Data / Status"| APB
+        BYTE <-->|"Bit commands / data"| BIT
+        CLK -->|"Timing tick"| BIT
+        BYTE -->|"RX data / status"| APB
     end
 
     SLAVE["External I2C Slave"]
 
-    CPU <-->|"APB Interface"| APB
+    CPU <-->|"APB interface"| APB
     BIT <-->|"SDA / SCL"| SLAVE
 ```
 
 ## 4. Description of Functional Blocks
 
-
 ### 4.1 APB Interface
 
-The APB Interface connects the processor to the I2C Master Controller.
+The APB interface connects the processor to the I2C Master Controller.
 
 Functions:
 - Receives processor commands.
 - Decodes register addresses.
 - Handles APB read and write operations.
-- Transfers configuration and status information.
+- Transfers configuration, data and status information.
 
 ### 4.2 APB Register Block
 
-The APB Register Block stores configuration, control, transmit data, receive data and status information.
+The APB Register Block stores transaction control information, transmit data, receive data and status information.
 
-The implemented registers are:
+The implemented register functions include:
 
-- **CTRL:** Controls the I2C transaction, including read/write selection and NACK configuration.
+- **CTRL:** Controls transaction initiation, read/write selection and NACK configuration.
 - **STATUS:** Provides controller busy, transaction completion and ACK error information.
-- **TXDATA:** Stores data provided by the processor for transmission.
+- **TXDATA:** Accepts data provided by the processor for transmission.
 - **RXDATA:** Stores received data from the I2C slave.
 
-The register block communicates with the Main Control FSM and Byte Controller to coordinate data transfers and monitor transaction status.
+The register block communicates with the Main Transaction FSM and the Byte Controller through the top-level module.
 
 Note: The slave address and clock frequency are not configured through separate programmable registers in the current implementation.
 
 ### 4.3 Transmit FIFO (TX FIFO)
 
-The TX FIFO temporarily stores data waiting to be transmitted to an external slave.
+The TX FIFO temporarily stores data waiting to be transmitted to an external I2C slave.
 
-It follows the First In First Out principle.
+It follows the First In First Out principle, meaning the first data byte inserted is the first byte removed.
 
-The first data byte inserted is the first byte removed for transmission.
+Implemented configuration:
+- Data width: 8 bits.
+- FIFO depth: 4 entries.
 
+The FIFO receives transmit data from the APB Register Block and supplies it to the Byte Controller.
 
-### 4.4 Byte Controller
+### 4.4 I2C Byte Controller
 
-The Byte Controller manages complete 8-bit data transfers.
+The Byte Controller manages byte-level data operations.
 
 Functions:
-- Loads bytes for transmission.
-- Organizes received bits into bytes.
+- Handles transmission of byte data.
+- Assembles received bits into bytes.
 - Controls byte-level transfer sequencing.
 - Coordinates acknowledgment handling.
+- Exchanges bit-level commands and data with the Bit Controller.
 
-### 4.5 Bit Controller
+### 4.5 I2C Bit Controller
 
 The Bit Controller manages individual I2C bits and bus signaling.
 
 Functions:
 - Controls SDA and SCL timing.
 - Generates START and STOP conditions.
-- Transmits and receives individual bits.
-- Samples ACK and NACK responses.
+- Transmits individual bits.
+- Receives and samples individual bits.
+- Handles ACK and NACK signaling.
+
+It communicates with the external I2C bus through SDA and SCL signals.
 
 ### 4.6 Clock Divider
 
-The Clock Divider generates timing enables required for I2C communication.
+The Clock Divider generates the timing reference required for I2C communication.
 
-Our initial target is Standard Mode operation at 100 kHz.
+Implemented parameters:
+- System clock frequency: 50 MHz.
+- Target I2C clock frequency: 100 kHz.
 
-The divider uses the system clock to generate suitable timing for the Bit Controller.
+The divider generates the SCL clock, and the top-level module derives a timing tick for the Bit Controller.
 
-### 4.7 Finite State Machine (FSM)
+### 4.7 Finite State Machines (FSMs)
 
-The FSM controls and coordinates the complete communication process.
+The design contains three separate finite state machines operating at different levels.
 
-It manages:
-- Idle condition.
-- START generation.
-- Slave address transmission.
-- ACK/NACK checking.
-- Data transmission.
-- Data reception.
-- STOP generation.
+**1. Main Transaction FSM**
+- Implemented inside `i2c_apb_top.v`.
+- Controls the overall transaction sequence.
+- Coordinates START, FIFO access, byte transfer, STOP and transaction completion.
+
+**2. Byte Controller FSM**
+- Implemented inside `i2c_byte_controller.v`.
+- Manages byte-level transmission and reception.
+- Coordinates bit commands and acknowledgment handling.
+
+**3. Bit Controller FSM**
+- Implemented inside `i2c_bit_controller.v`.
+- Controls individual bit-level operations.
+- Generates START and STOP conditions and handles SDA/SCL signaling.
 
 ### 4.8 SDA/SCL Interface
 
-The SDA/SCL Interface connects the internal controller logic to the external I2C bus.
+The SDA/SCL interface connects the internal controller logic to the external I2C bus.
 
-It handles:
-- SDA output control.
-- SCL output control.
-- External data sampling.
-- Open-drain signaling.
-- Pull-up resistor compatibility.
+The top-level interface provides:
+- `sda_in`: External SDA input.
+- `scl_in`: External SCL input.
+- `sda_drive_low`: SDA drive-low control.
+- `scl_drive_low`: SCL drive-low control.
+
+The output signals implement open-drain drive-low control. External pull-up resistors are required for normal I2C bus operation.
 
 ## 5. Overall Functional Data Flow
 
@@ -156,57 +164,89 @@ It handles:
 
 During a write operation, the processor provides transmission data through the APB interface.
 
-The data is stored in the TX FIFO and subsequently transferred to the Byte Controller.
+The APB Register Block supplies transmit data and a write enable signal to the TX FIFO.
 
-The Byte Controller divides the data into individual bits and communicates with the Bit Controller, which generates the required I2C bus signals.
+The Main Transaction FSM controls FIFO reading and starts the Byte Controller.
+
+The Byte Controller manages byte-level transmission and sends bit-level commands and data to the Bit Controller.
+
+The Bit Controller controls the SDA and SCL signals to communicate with the external I2C slave.
 
 **Data flow:**
 
-Processor → APB Interface → Register Block → TX FIFO → Byte Controller → Bit Controller → SDA/SCL Interface → External I2C Slave
+Processor → APB Interface → APB Register Block → TX FIFO → Byte Controller → Bit Controller → I2C Bus → External Slave
 
 ### 5.2 Read Operation
 
-During a read operation, the external I2C slave transmits data to the master through the SDA line.
+During a read operation, incoming data is sampled from the SDA line by the Bit Controller.
 
-The Bit Controller samples individual bits and passes them to the Byte Controller, which assembles the received byte.
+The received bits are passed to the Byte Controller, which assembles them into a byte.
 
-The received data is then transferred to the APB Register Block, where the processor can read it through the APB interface.
+The Byte Controller provides the received data to the APB Register Block, where the processor can access it through an APB read operation.
 
 **Data flow:**
 
-External I2C Slave → SDA/SCL Interface → Bit Controller → Byte Controller → APB Register Block → APB Interface → Processor
+External Slave → I2C Bus → Bit Controller → Byte Controller → APB Register Block → APB Interface → Processor
+
 ## 6. Control Flow
 
-The FSM coordinates the operation of the Byte Controller, Bit Controller and other functional blocks.
+The Main Transaction FSM coordinates the overall I2C transaction.
 
-The Clock Divider provides the required timing enables.
+The Byte Controller FSM manages byte-level operations, while the Bit Controller FSM manages individual bit-level bus operations.
 
-The Register Block supplies configuration information and receives status information.
+The Clock Divider provides the timing reference used by the Bit Controller.
+
+The APB Register Block supplies transaction control information and receives received data and transaction status.
+
+Together, these functional blocks coordinate the controller's read and write operations.
 
 ## 7. Project Design Specifications
-
-The major design specifications of the I2C Master Controller are:
 
 | Parameter | Specification |
 |---|---|
 | Protocol | I2C |
 | Controller Role | Master |
-| Addressing Mode | 7-bit |
-| Communication Mode | Standard Mode |
+| Addressing Mode | 7-bit address phase verification pending |
+| Communication Mode | Standard Mode target |
 | Target I2C Frequency | 100 kHz |
 | Processor Interface | APB |
 | Data Width | 8 bits |
+| TX FIFO Width | 8 bits |
+| TX FIFO Depth | 4 entries |
 | Supported Operations | Read and Write |
 | Hardware Description Language | Verilog RTL |
 | System Clock Frequency | 50 MHz |
 | Clock Divider Configuration | Fixed parameters in RTL |
+| Target Technology | SkyWater SKY130 |
 
-The controller is designed to support standard-mode I2C communication with an APB-based processor interface. The clock divider uses fixed RTL parameters to generate the timing reference for 100 kHz I2C operation.
+## 8. Verification and Physical Design
 
-## 8. Conclusion
+The RTL design has undergone functional simulation and verification of its individual modules and integrated operation.
 
-The proposed architecture divides the I2C Master Controller into smaller functional blocks.
+Verification activities include:
+- APB register testing.
+- TX FIFO testing.
+- Clock divider testing.
+- Byte Controller testing.
+- Bit Controller testing.
+- Top-level integration testing.
+- ACK/NACK and reset-condition testing.
+- I2C slave interaction testing.
+- Clock stretching testing.
+- Repeated START testing.
 
-This modular approach simplifies RTL implementation, functional verification, debugging and future integration.
+The design has also been processed through the LibreLane physical design flow targeting the SkyWater SKY130 technology.
 
-The completed design will provide a processor-controlled I2C communication interface for external peripheral devices.
+The physical design flow generated layout and implementation outputs, including a GDSII file.
+
+Physical verification reports should be reviewed alongside timing and electrical checks. The initial signoff run reported zero routing DRC and LVS errors, but some maximum-slew and fanout violations remained.
+
+## 9. Conclusion
+
+The I2C Master Controller has been implemented using modular Verilog RTL.
+
+The architecture consists of an APB Register Block, TX FIFO, Main Transaction FSM, Byte Controller, Bit Controller and Clock Divider.
+
+The modular design supports functional verification, debugging and physical design implementation.
+
+The RTL has been simulated and processed through the LibreLane physical design flow targeting the SkyWater SKY130 technology.
